@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mutual Fund Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Login Page -->
+  <div class="login-container" id="loginPage">
+    <h2>Mutual Fund Dashboard</h2>
+    <p class="subtitle">Login with your username</p>
+    <input type="text" id="username" placeholder="e.g., admin, investor">
+    <button onclick="login()">Login</button>
+    <p class="hint">Hint: admin, investor, advisor, analyst</p>
+  </div>
+
+  <!-- Dashboard Page -->
+  <div class="dashboard-container hidden" id="dashboardPage">
+    <h2 id="welcome"></h2>
+    <p id="roleDetails"></p>
+
+    <!-- Funds Section -->
+    <div class="card" id="fundsSection">
+      <h3>Available Funds</h3>
+      <ul id="fundList"></ul>
+    </div>
+
+    <!-- Admin: Add Fund -->
+    <div class="card hidden" id="adminSection">
+      <h3>Add New Fund</h3>
+      <input type="text" id="fundName" placeholder="Fund Name">
+      <input type="text" id="fundRisk" placeholder="Risk (High/Medium/Low)">
+      <input type="text" id="fundReturn" placeholder="Return %">
+      <button onclick="addFund()">Add Fund</button>
+    </div>
+
+    <!-- Advisor: Recommendations -->
+    <div class="card hidden" id="advisorSection">
+      <h3>Give Recommendations</h3>
+      <textarea id="advisorNote" placeholder="Write your advice..."></textarea>
+      <button onclick="addRecommendation()">Submit</button>
+      <ul id="recommendations"></ul>
+    </div>
+
+    <!-- Analyst: Analysis -->
+    <div class="card hidden" id="analystSection">
+      <h3>Market Analysis</h3>
+      <textarea id="analysisNote" placeholder="Enter your analysis..."></textarea>
+      <button onclick="addAnalysis()">Submit</button>
+      <ul id="analysisList"></ul>
+    </div>
+
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <script>
+    const API_URL = "http://127.0.0.1:5000"; // Flask backend
+
+    const roles = {
+      admin: "Admin",
+      investor: "Investor",
+      advisor: "Advisor",
+      analyst: "Analyst"
+    };
+
+    let currentRole = "";
+
+    async function login() {
+      const username = document.getElementById("username").value.trim();
+      try {
+        const res = await fetch(`${API_URL}/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username })
+        });
+
+        if (!res.ok) throw new Error("User not found");
+        const data = await res.json();
+
+        currentRole = data.role;
+
+        document.getElementById("loginPage").classList.add("hidden");
+        document.getElementById("dashboardPage").classList.remove("hidden");
+        document.getElementById("welcome").innerText = `Welcome, ${data.role}`;
+        document.getElementById("roleDetails").innerText =
+          data.role === "Admin" ? "Manage users & update funds." :
+          data.role === "Investor" ? "Explore & invest in funds." :
+          data.role === "Advisor" ? "Give advice & upload reports." :
+          "Analyze data & trends.";
+
+        // Show role-specific sections
+        document.getElementById("adminSection").classList.toggle("hidden", data.role !== "Admin");
+        document.getElementById("advisorSection").classList.toggle("hidden", data.role !== "Advisor");
+        document.getElementById("analystSection").classList.toggle("hidden", data.role !== "Analyst");
+
+        loadFunds();
+        loadRecommendations();
+        loadAnalysis();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function logout() {
+      document.getElementById("dashboardPage").classList.add("hidden");
+      document.getElementById("loginPage").classList.remove("hidden");
+      document.getElementById("username").value = "";
+      document.getElementById("fundList").innerHTML = "";
+      document.getElementById("recommendations").innerHTML = "";
+      document.getElementById("analysisList").innerHTML = "";
+    }
+
+    // --- Funds ---
+    async function loadFunds() {
+      const res = await fetch(`${API_URL}/funds`);
+      const funds = await res.json();
+      const list = document.getElementById("fundList");
+      list.innerHTML = "";
+      funds.forEach(fund => {
+        const li = document.createElement("li");
+        li.innerHTML = `<b>${fund.name}</b> - ${fund.risk} Risk - ${fund.return}`;
+        list.appendChild(li);
+      });
+    }
+
+    async function addFund() {
+      const name = document.getElementById("fundName").value;
+      const risk = document.getElementById("fundRisk").value;
+      const ret = document.getElementById("fundReturn").value;
+      if (name && risk && ret) {
+        await fetch(`${API_URL}/funds`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, risk, return: ret })
+        });
+        document.getElementById("fundName").value = "";
+        document.getElementById("fundRisk").value = "";
+        document.getElementById("fundReturn").value = "";
+        loadFunds();
+      }
+    }
+
+    // --- Recommendations ---
+    async function loadRecommendations() {
+      const res = await fetch(`${API_URL}/recommendations`);
+      const recs = await res.json();
+      const list = document.getElementById("recommendations");
+      list.innerHTML = "";
+      recs.forEach(rec => {
+        const li = document.createElement("li");
+        li.innerText = `${rec.fund}: ${rec.note}`;
+        list.appendChild(li);
+      });
+    }
+
+    async function addRecommendation() {
+      const note = document.getElementById("advisorNote").value;
+      if (note) {
+        await fetch(`${API_URL}/recommendations`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fund: "General", note })
+        });
+        document.getElementById("advisorNote").value = "";
+        loadRecommendations();
+      }
+    }
+
+    // --- Analysis ---
+    async function loadAnalysis() {
+      const res = await fetch(`${API_URL}/analysis`);
+      const analysis = await res.json();
+      const list = document.getElementById("analysisList");
+      list.innerHTML = "";
+      analysis.forEach(item => {
+        const li = document.createElement("li");
+        li.innerText = item.text;
+        list.appendChild(li);
+      });
+    }
+
+    async function addAnalysis() {
+      const note = document.getElementById("analysisNote").value;
+      if (note) {
+        await fetch(`${API_URL}/analysis`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: note })
+        });
+        document.getElementById("analysisNote").value = "";
+        loadAnalysis();
+      }
+    }
+  </script>
+</body>
+</html>
